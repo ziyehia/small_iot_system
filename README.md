@@ -1,3 +1,7 @@
+2.1. BMP280 sensor
+
+We looked up all the register information we needed in the datasheet. 
+
 **Addresses:**
 - 7 bits
 - \+ 1 bit for R/W
