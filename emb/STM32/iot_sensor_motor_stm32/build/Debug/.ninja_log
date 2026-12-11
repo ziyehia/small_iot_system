@@ -37,3 +37,7 @@
 186	273	1796977226699389111	iot_sensor_motor_stm32.elf	b9ddbb75538e154d
 2	200	1796977256813319868	CMakeFiles/iot_sensor_motor_stm32.dir/Core/Src/main.c.obj	a1b74c536b844eb8
 200	292	1796977257011319413	iot_sensor_motor_stm32.elf	b9ddbb75538e154d
+2	157	1796980049539880941	CMakeFiles/iot_sensor_motor_stm32.dir/Core/Src/main.c.obj	a1b74c536b844eb8
+157	240	1796980049694880370	iot_sensor_motor_stm32.elf	b9ddbb75538e154d
+2	169	1796980342184019402	CMakeFiles/iot_sensor_motor_stm32.dir/Core/Src/main.c.obj	a1b74c536b844eb8
+169	240	1796980342351019565	iot_sensor_motor_stm32.elf	b9ddbb75538e154d

@@ -4,6 +4,17 @@
 /* Personal */
 *personal_notes.md*
 
+/* Lab pdf */
+*ENSEA.pdf
+
 /* Agentic files */
 AGENTS.md
 
+# STM32CubeIDE and CMake build outputs
+/emb/STM32/*/build/
+/emb/STM32/*/Debug/
+/emb/STM32/*/Release/
+/emb/STM32/*/CMakeUserPresets.json
+
+# STM32CubeIDE workspace metadata
+.metadata/

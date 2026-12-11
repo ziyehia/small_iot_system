@@ -104,6 +104,22 @@ int main(void)
   MX_USART1_UART_Init();
   MX_USART2_UART_Init();
   /* USER CODE BEGIN 2 */
+  const uint16_t bmp280_addr = 0x77U << 1;
+  uint8_t id_reg = 0xD0;
+  uint8_t chip_id = 0;
+
+  if (HAL_I2C_Master_Transmit(&hi2c1, bmp280_addr, &id_reg, 1, 100) != HAL_OK)
+  {
+      printf("BMP280: register select failed\r\n");
+  }
+  else if (HAL_I2C_Master_Receive(&hi2c1, bmp280_addr, &chip_id, 1, 100) != HAL_OK)
+  {
+      printf("BMP280: ID read failed\r\n");
+  }
+  else
+  {
+      printf("BMP280 ID: 0x%02X (expected 0x58)\r\n", (unsigned int)chip_id);
+  }
 
   /* USER CODE END 2 */
 

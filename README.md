@@ -2,12 +2,14 @@
 
 We looked up all the register information we needed in the datasheet. 
 
-**Addresses:**
-- 7 bits
-- \+ 1 bit for R/W
+**I2C address**
 
-address `111011X` + bit mode (write/read)
-X is determined by state of SDO pin
+The BMP280 uses the 7-bit address `111011X`, where the SDO pin sets the last bit.
+
+- SDO connected to GND gives `0x76` (`1110110`).
+- SDO connected to VDDIO gives `0x77` (`1110111`).
+
+Our BMP280 responded at **`0x77`** on the sensor PCB we tested. We pass `0x77U << 1` to the STM32 HAL to leave room for the read/write bit.
 
 ---
 
