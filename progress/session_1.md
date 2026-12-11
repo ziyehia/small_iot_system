@@ -1,6 +1,6 @@
-# Session 1 — I²C bus, BMP280 and MPU9250 · Salim and Yahya
+# Session 1 — I²C bus, BMP280 and MPU9250 · Salim and Yehia
 
-**TP1, §§2.1–2.4** · **Board** NUCLEO-F446RE · **Date** 11/12/2026
+**TP1, paragraph 2.1–2.4** · **Date** 11/12/2026
 
 ## STM32 setup
 
@@ -15,13 +15,9 @@ We configured the board in STM32CubeMX and built the firmware with STM32CubeIDE.
 
 ## Results
 
-We read the BMP280 chip ID (**`0x58`**), then wrote the configuration and read it back (**`0x57`**). We first configured the probes, then wired them to SCL and SDA with the grounds connected together. Displaying the frames took some time, because Autoset did not capture them; we then set the timebase and trigger by hand. On the oscilloscope we decoded the first byte of the frame: a START, then **`0xEE`** (address 0x77 plus the write bit), with each bit read while SCL is high. When no frame is sent, SCL and SDA both stay at 3.3 V (idle state, pulled up). SCL runs at about 100 kHz, and the rising edges are rounded by the pull-up resistors.
+We read the BMP280 chip ID (**`0x58`**), then wrote the configuration and read it back (**`0x57`**). We first configured the probes, then wired them to SCL and SDA with the grounds connected together. Displaying the frames took some time, because Autoset did not capture them; we then set the timebase and trigger by hand. On the oscilloscope we decoded the first byte of the frame: a START, then **`0xEE`** (address 0x77 plus the write bit), with each bit read while SCL is high. When no frame is sent, SCL and SDA both stay at 3.3 V (idle state, pulled up). SCL runs at about 100 kHz, and the rising edges are rounded by the pull-up resistors.  
 
-We read all calibration registers in one transfer at startup. Every second, the main loop reads the raw temperature and pressure and applies the Bosch 32-bit integer compensation. Temperature must be compensated first because it computes `t_fine`. We measured **T ≈ 25 °C** and **P ≈ 1013.3 hPa**. With the board lying flat, the accelerometer gave X ≈ 34, Y ≈ 15 and **Z ≈ 1043 mg**, which is about 1 g.
-
-## Issues
-
-The CubeIDE build failed because the whole CMSIS pack (DSP, NN, RTOS2…) was compiled. We excluded those folders from the build in `.cproject`. The CMake build is not affected. `__io_putchar` was defined twice, so we kept only the one in `msp.c`. "Error opening COM7 (5)" means another console already holds the port.
+We read all calibration registers in one transfer at startup. Every second, the main loop reads the raw temperature and pressure and applies the Bosch 32-bit integer compensation. Temperature must be compensated first because it computes `t_fine`. We measured **T ≈ 25 °C** and **P ≈ 1013.3 hPa**. With the board lying flat, the accelerometer gave X ≈ 34, Y ≈ 15 and **Z ≈ 1043 mg**, which is about 1 g.  
 
 ## Next session
 
