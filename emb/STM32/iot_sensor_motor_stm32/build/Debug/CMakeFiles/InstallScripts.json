@@ -1,0 +1,8 @@
+{
+	"InstallScripts" : 
+	[
+		"/home/yehiaz/Documents/ENSEA/ENSEA_S9/CC/small_iot_system/emb/STM32/iot_sensor_motor_stm32/build/Debug/cmake_install.cmake",
+		"/home/yehiaz/Documents/ENSEA/ENSEA_S9/CC/small_iot_system/emb/STM32/iot_sensor_motor_stm32/build/Debug/cmake/stm32cubemx/cmake_install.cmake"
+	],
+	"Parallel" : false
+}

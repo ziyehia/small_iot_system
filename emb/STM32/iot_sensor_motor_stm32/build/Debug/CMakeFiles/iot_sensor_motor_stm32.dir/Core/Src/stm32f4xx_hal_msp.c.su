@@ -1,0 +1,8 @@
+/home/yehiaz/Documents/ENSEA/ENSEA_S9/CC/small_iot_system/emb/STM32/iot_sensor_motor_stm32/Core/Src/stm32f4xx_hal_msp.c:66:6:HAL_MspInit	16	static
+/home/yehiaz/Documents/ENSEA/ENSEA_S9/CC/small_iot_system/emb/STM32/iot_sensor_motor_stm32/Core/Src/stm32f4xx_hal_msp.c:91:6:HAL_CAN_MspInit	48	static
+/home/yehiaz/Documents/ENSEA/ENSEA_S9/CC/small_iot_system/emb/STM32/iot_sensor_motor_stm32/Core/Src/stm32f4xx_hal_msp.c:128:6:HAL_CAN_MspDeInit	16	static
+/home/yehiaz/Documents/ENSEA/ENSEA_S9/CC/small_iot_system/emb/STM32/iot_sensor_motor_stm32/Core/Src/stm32f4xx_hal_msp.c:157:6:HAL_I2C_MspInit	48	static
+/home/yehiaz/Documents/ENSEA/ENSEA_S9/CC/small_iot_system/emb/STM32/iot_sensor_motor_stm32/Core/Src/stm32f4xx_hal_msp.c:194:6:HAL_I2C_MspDeInit	16	static
+/home/yehiaz/Documents/ENSEA/ENSEA_S9/CC/small_iot_system/emb/STM32/iot_sensor_motor_stm32/Core/Src/stm32f4xx_hal_msp.c:225:6:HAL_UART_MspInit	56	static
+/home/yehiaz/Documents/ENSEA/ENSEA_S9/CC/small_iot_system/emb/STM32/iot_sensor_motor_stm32/Core/Src/stm32f4xx_hal_msp.c:285:6:HAL_UART_MspDeInit	16	static
+/home/yehiaz/Documents/ENSEA/ENSEA_S9/CC/small_iot_system/emb/STM32/iot_sensor_motor_stm32/Core/Src/stm32f4xx_hal_msp.c:332:1:__io_putchar	16	static
