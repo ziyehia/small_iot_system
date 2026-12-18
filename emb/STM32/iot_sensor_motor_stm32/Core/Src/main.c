@@ -21,6 +21,7 @@
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
+#include "pi_uart.h"
 #include <stdio.h>
 
 /* USER CODE END Includes */
@@ -63,6 +64,11 @@ static int16_t  dig_T2, dig_T3;
 static uint16_t dig_P1;
 static int16_t  dig_P2, dig_P3, dig_P4, dig_P5, dig_P6, dig_P7, dig_P8, dig_P9;
 static BMP280_S32_t t_fine;
+
+static bool bmp280_calibrated;
+static bool measurement_valid;
+static int32_t temperature_centi;
+static uint32_t pressure_pa;
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -194,6 +200,7 @@ int main(void)
 		dig_P7 = (int16_t) ((buf[19] << 8) | buf[18]);
 		dig_P8 = (int16_t) ((buf[21] << 8) | buf[20]);
 		dig_P9 = (int16_t) ((buf[23] << 8) | buf[22]);
+		bmp280_calibrated = dig_P1 != 0;
 		printf("Calib T: %u %d %d\r\n", dig_T1, dig_T2, dig_T3);
 	}
 
@@ -205,6 +212,9 @@ int main(void)
 
 	uint8_t wake[2] = { 0x6B, 0x00 };
 	HAL_I2C_Master_Transmit(&hi2c1, MPU_ADDR, wake, 2, 100);
+
+	pi_uart_start();
+	uint32_t last_sample = HAL_GetTick() - 1000U;
 
 	/* USER CODE END 2 */
 
@@ -221,9 +231,19 @@ int main(void)
 		/* USER CODE END WHILE */
 
 		/* USER CODE BEGIN 3 */
-		uint8_t data[6];
+		pi_uart_poll(temperature_centi, pressure_pa, measurement_valid);
 
-		if (bmp280_read(BMP280_REG_DATA, data, 6) == HAL_OK)
+		uint32_t now = HAL_GetTick();
+		if (now - last_sample < 1000U)
+		{
+			HAL_Delay(1);
+			continue;
+		}
+		last_sample = now;
+
+		uint8_t data[6];
+		measurement_valid = false;
+		if (bmp280_calibrated && bmp280_read(BMP280_REG_DATA, data, 6) == HAL_OK)
 		{
 			BMP280_S32_t adc_P = ((BMP280_S32_t)data[0] << 12) | ((BMP280_S32_t)data[1] << 4) | (data[2] >> 4);
 			BMP280_S32_t adc_T = ((BMP280_S32_t)data[3] << 12) | ((BMP280_S32_t)data[4] << 4) | (data[5] >> 4);
@@ -233,6 +253,9 @@ int main(void)
 			BMP280_S32_t T = bmp280_compensate_T_int32(adc_T);  /* T d'abord : calcule t_fine */
 			BMP280_U32_t P = bmp280_compensate_P_int32(adc_P);
 
+			temperature_centi = T;
+			pressure_pa = P;
+			measurement_valid = P != 0;
 			printf("T = %ld.%02ld C, P = %lu.%02lu hPa\r\n", T / 100, T % 100, P / 100, P % 100);
 		}
 
@@ -250,7 +273,6 @@ int main(void)
 					(long)ax * 1000 / 16384, (long)ay * 1000 / 16384, (long)az * 1000 / 16384);
 		}
 
-		HAL_Delay(1000);
 	}
 	/* USER CODE END 3 */
 }

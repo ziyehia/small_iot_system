@@ -1,96 +1,67 @@
-2.1. BMP280 sensor
+# STM32 sensor interface and Raspberry Pi serial link
 
-We looked up all the register information we needed in the datasheet. 
+The NUCLEO-F446RE reads a BMP280 and an MPU-9250 over I²C. A Raspberry Pi Zero W requests measurements from the STM32 over UART. The STM32 firmware uses the STM32 HAL, and the Raspberry Pi client uses Python 3 and pySerial.
 
-**I2C address**
+## TP1 — Reading I²C sensors
 
-The BMP280 uses the 7-bit address `111011X`, where the SDO pin sets the last bit.
+### STM32 setup
 
-- SDO connected to GND gives `0x76` (`1110110`).
-- SDO connected to VDDIO gives `0x77` (`1110111`).
+We configured the STM32 in CubeMX and built and flashed the firmware in CubeIDE. We verified the ST-LINK USB serial console with a character echo through `printf`. The console uses **USART2** on PA2 (TX) and PA3 (RX) at 115200 baud, 8N1. The sensor bus uses **I²C1** on PB8 (SCL) and PB9 (SDA) at 100 kHz.
 
-Our BMP280 responded at **`0x77`** on the sensor PCB we tested. We pass `0x77U << 1` to the STM32 HAL to leave room for the read/write bit.
+### BMP280
 
----
+The BMP280 uses the 7-bit address `111011X`, where the SDO pin sets the last bit. SDO at GND gives `0x76` and SDO at VDDIO gives `0x77`. Our PCB responded at **`0x77`**. We pass `0x77U << 1` to the STM32 HAL, which supplies the read/write bit.
 
-register `0xD0` "id", contains the chip identification number `chip_id[7:0]` wich is `0x58`
+We selected the ID register, then read one byte and obtained `0x58`. On the scope, SDA fell while SCL was high (START), followed by the write address byte `0xEE`. Both lines idled at about 3.3 V and had rounded rising edges due to the pull-ups and bus capacitance. An ACK pulls SDA low on the ninth clock. At the end of a read, the controller sends a NACK after the last byte.
 
----
+| Register | Meaning |
+| --- | --- |
+| `0xD0` | Chip ID. The expected value is `0x58`. |
+| `0xF4` | Measurement control. We wrote and read back `0x57` for normal mode, temperature oversampling ×2 and pressure oversampling ×16. |
+| `0x88–0xA1` | Calibration block, read in one transaction at startup. The 16-bit coefficients use little-endian byte order. The coefficient data ends at `0x9F`. |
+| `0xF7–0xF9` | Raw pressure, 20 bits. |
+| `0xFA–0xFC` | Raw temperature, 20 bits. |
 
-**Normal mode :** `Mode[1:0] = 11`
-Can be selected using `mode[1:0]` bits in control register `0xF4`
+Each raw measurement packs the MSB, LSB and upper nibble of the XLSB. The firmware applies Bosch’s 32-bit integer compensation to temperature first, because pressure compensation uses the resulting `t_fine`. Temperature comes out in hundredths of a degree Celsius and pressure in pascals. Our TP1 readings were about **26 °C and 1013.3 hPa**. [Compensation routines in the firmware](emb/STM32/iot_sensor_motor_stm32/Core/Src/main.c)
 
----
+### MPU-9250
 
-**calibration register :** `0xA1...0x88`
-register name : `calib25...calib00`
+The accelerometer responded at `0x68`. Its identity register `0x75` returned `0x71`. We cleared sleep by writing `0x00` to `0x6B` and read the three axes from `0x3B–0x40`. Each axis is a signed 16-bit value, most significant byte first. At ±2 g, the scale is 16,384 counts per g. With the board flat, we measured **34, 15 and 1043 mg** on X, Y and Z.
 
----
+## TP2 — UART link between the Raspberry Pi and STM32
 
-| | | |
-|---|---|---|
-| temp_xlsb | 0xFC | 3:0 |
-| tep_lsb | 0xFB | 7:0 |
-| temp_msb | 0xFA | 7:0 |
+We set up Raspberry Pi OS Lite on the Pi Zero W and accessed it over SSH after it received an IP address by DHCP. We enabled the GPIO UART and freed it from the serial login console. We checked the Pi UART in loopback with Minicom, then connected it to **USART1** on the STM32.
 
-register `0xFA...0xFC` "temp"
-contains raw temperature measurement output data `ut[19:0]`
+| Signal | Raspberry Pi Zero W | NUCLEO-F446RE |
+| --- | --- | --- |
+| Pi TX → STM32 RX | Pin 8, GPIO14 | PA10 / D2 |
+| STM32 TX → Pi RX | Pin 10, GPIO15 | PA9 / D8 |
+| Common ground | Pin 6, GND | GND |
 
-MSB `ut[19:12]`, LSB `ut[11:4]`, XLSB `ut[3:0]`
+The link uses **3.3 V logic, 115200 baud, 8N1** and no hardware flow control. On our Pi, `/dev/serial0` points to `/dev/ttyAMA0`.
 
----
+### Command protocol
 
-| | |
-|---|---|
-| press_xlsb | 0xF9 (bit 7, 6, 5, 4) |
-| press_lsb | 0xF8 |
-| press_msb | 0xF7 |
+The Pi sends one ASCII command and waits for a reply. The STM32 accepts a line ending of CR, LF or CRLF and replies with CRLF. The Python client sends CRLF.
 
-`up[19:0]`, MSB `up[19:12]`, LSB `up[11:4]`, xlsb `up[3:0]`
+| Command | Example reply | Meaning |
+| --- | --- | --- |
+| `GET_T` | `T=+25.00_C` | Compensated temperature in degrees Celsius |
+| `GET_P` | `P=101330Pa` | Compensated pressure in pascals |
+| `SET_K=1234` | `SET_K=OK` | Set K to 12.34. The argument is in hundredths. |
+| `GET_K` | `K=12.34000` | Read K. Its value at startup is 1. |
+| `GET_A` | `A=308.5000` | Return temperature × K. This example uses 25 °C and K = 12.34. |
 
----
-```c
-// Returns temperature in DegC, resolution is 0.01 DegC. Output value of "5123" equals 51.23 DegC.
-// t fine carries fine temperature as global value
-BMP280 S32_t t_fine;
-BMP280_S32_t bmp280_compensate_T_int32 (BMP280_S32_t adc_T)
-{
-    BMP280_S32_t var1, var2, T;
-    var1 =((((adc_T>>3) -((BMP280_S32_t)dig_T1 << 1))) * ((BMP280_S32_t)dig_T2)) >> 11;
-    var2 =(((((adc_T>>4) -((BMP280_S32_t)dig_T1)) * ((adc_T>>4) - ((BMP280_S32_t) dig_T1))) >> 12) *
-          ((BMP280_S32_t) dig_T3)) >> 14;
-    t_fine = var1 + var2;
-    T = (t_fine * 5 + 128) >> 8;
-    return T;
-}
+We tested the commands manually in Minicom and then ran the Python client on the Pi. The client has a function per command and displays the STM32’s reply. In a hardware test it read **27.04 °C**, **99,433 Pa** and an angle of **27.04** with K = 1.
 
-// Returns pressure in Pa as unsigned 32 bit integer. Output value of "96386" equals 96386 Pa = 963.86 hPa
-BMP280_U32_t bmp280_compensate_P_int32 (BMP280_S32_t adc_P)
-{
-    BMP280_S32_t var1, var2;
-    BMP280_U32_t p;
-    var1 = (((BMP280_S32_t)t_fine)>>1) - (BMP280_S32_t) 64000;
-    var2=(((var1>>2) * (var1>>2)) >> 11 ) * ((BMP280_S32_t)dig_P6) ;
-    var2 = var2 + ((var1*((BMP280_S32_t)dig_P5)) << 1) ;
-    var2 = (var2>>2)+(((BMP280_S32_t)dig_P4) << 16);
-    var1 =(((dig_P3*(((var1>>2) * (var1>>2)) >> 13 )) >> 3) + ((((BMP280_S32_t)dig_P2) * var1)>>1))>>18;
-    var1 =((((32768+var1))*((BMP280_S32_t)dig_P1))>>15) ;
-    if (var1 == 0)
-    {
-        return 0; // avoid exception caused by division by zero
-    }
-    p = (((BMP280_U32_t) (((BMP280_S32_t) 1048576)-adc_P)-(var2>>12) )) *3125;
-    if (p < 0x80000000)
-    {
-        p= (p << 1) /((BMP280_U32_t)var1);
-    }
-    else
-    {
-        p = (p/ (BMP280_U32_t)var1) * 2;
-    }
-    var1 = (((BMP280_S32_t)dig_P9) * ((BMP280_S32_t) (((p>>3) * (p>>3) )>>13)) )>>12;
-    var2 =(((BMP280_S32_t) (p>>2)) * ((BMP280_S32_t)dig_P8)) >>13;
-    p = (BMP280_U32_t) ((BMP280_S32_t)p + ((var1 + var2 + dig_P7) >> 4));
-    return p;
-}
-​```
+### Run the Python client
+
+On the Pi, use the system package to install pySerial.
+
+```bash
+sudo apt install python3-serial
+```
+
+With the client copied to the Pi, close Minicom to free the serial port, then run `python3 tp2_serial.py` from the directory containing the script. Enter a command such as `GET_T` or `SET_K=1234`, and type `q` to quit. [Python client](emb/RaspberryPi/tp2_serial.py)
+
+[TP handout](<TP Bus et Réseaux - TP 1 à 5 _ MOODLE ENSEA.pdf>) · [TP1 progress report](progress/session_1.md) · [TP2 progress report](progress/session_2.md)
